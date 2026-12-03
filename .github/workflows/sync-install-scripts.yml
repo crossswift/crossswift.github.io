@@ -1,0 +1,41 @@
+name: Sync Install Scripts
+
+on:
+  repository_dispatch:
+    types: [sync-install-scripts]
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-install-scripts
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: sync scripts from crossswift/crossswift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download scripts from crossswift/crossswift@main
+        run: |
+          for file in install.sh uninstall.sh install.ps1 uninstall.ps1; do
+            curl -fsSL "https://raw.githubusercontent.com/crossswift/crossswift/main/${file}" -o "${file}"
+          done
+          chmod +x install.sh uninstall.sh
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add install.sh uninstall.sh install.ps1 uninstall.ps1
+          if git diff --cached --quiet; then
+            echo "No changes to sync."
+            exit 0
+          fi
+          git commit -m "Sync crossxcodebuild install/uninstall scripts"
+          git push origin HEAD:main
